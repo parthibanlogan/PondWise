@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PondWise: detention pond sizing for new housing</title>
+  <meta name="description" content="PondWise sizes the detention pond and outlet that keep a new housing layout from increasing peak runoff. Java core, open data, web and Android.">
+  <meta name="theme-color" content="#0b6e8a">
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/lab.css">
+  <link rel="stylesheet" href="css/pondwise.css">
+  <script src="vendor/chartjs/chart.umd.js"></script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="#top"><img src="favicon.svg" width="28" height="28" alt="">
+      <span>PondWise<small>P018 detention pond sizing &middot; BACSE102 exemplar</small></span></a>
+    <button class="menu-btn" id="menu" aria-label="Open menu">Menu</button>
+    <nav class="nav" id="nav">
+      <a href="#design">Design</a><a href="#results">Results</a><a href="#validation">Validation</a>
+      <a href="#method">Method</a><a href="#about">About</a>
+    </nav>
+    <button class="theme-btn" id="theme" aria-label="Switch light or dark theme">Theme</button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <span class="badge accent">Advanced problem P018 &middot; Urban flooding and drainage &middot; VIT Civil Engineering Innovation Lab</span>
+    <h1>How large must the detention pond of a new housing layout be?</h1>
+    <p class="lead">Roofs and roads turn rain into runoff faster and in larger volume than fields do. PondWise compares the
+      site before and after development, then sizes the smallest pond and outlet that keep the peak flow leaving the site at
+      or below its pre-development value. It uses real terrain, land-cover and rainfall data, and the same Java code runs
+      in this page and in the Android app.</p>
+    <div class="flow small">
+      <div class="step"><b>Pick a site</b><br>on the land-cover map of the lab catchment</div>
+      <div class="step"><b>Describe the layout</b><br>roofs, paved roads, lawns, soil group</div>
+      <div class="step"><b>Compute runoff</b><br>SCS curve number and unit hydrograph, before and after</div>
+      <div class="step"><b>Size the pond</b><br>storage-indication routing and a two-stage outlet</div>
+      <div class="step"><b>Check it</b><br>mass balance, an independent bound, wetter and drier storms</div>
+    </div>
+  </section>
+
+  <!-- ================= INPUTS ================= -->
+  <section id="design">
+    <h2>1. Site and layout</h2>
+    <div class="grid cols-2">
+      <div class="card">
+        <h3>Choose the site</h3>
+        <p class="small muted">Tap the map to move the site square. Colours are ESA WorldCover 2021 land cover, shaded by the
+          Copernicus GLO-30 elevation. The white dot marks the lowest cell, where the pond goes.</p>
+        <div class="map-wrap"><canvas id="map" width="921" height="678" aria-label="Land-cover map; tap to choose the site"></canvas>
+          <div class="map-hud" id="map-hud">Loading map...</div></div>
+        <div class="row" style="margin-top:10px">
+          <div class="field"><label for="size">Site size: <b id="size-out">8 x 8 cells</b></label>
+            <input type="range" id="size" min="3" max="30" value="8"></div>
+          <div class="field" style="flex:0 0 auto"><label>Ready-made sites</label>
+            <div class="row" id="presets"></div></div>
+        </div>
+        <div class="legend-row small" id="lc-legend"></div>
+      </div>
+
+      <div class="card">
+        <h3>Housing layout and design rules</h3>
+        <div class="row">
+          <div class="field"><label for="roof">Roofs (% of site)</label><input type="number" id="roof" min="0" max="95" step="1" value="40"></div>
+          <div class="field"><label for="paved">Paved roads and drives (%)</label><input type="number" id="paved" min="0" max="95" step="1" value="25"></div>
+          <div class="field"><label>Lawns and parks (%)</label><input type="text" id="lawn" value="35" readonly></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="soil">Hydrologic soil group</label>
+            <select id="soil"><option>A</option><option>B</option><option selected>C</option><option>D</option></select></div>
+          <div class="field"><label for="outlet">Outlet</label>
+            <select id="outlet"><option value="twoStage" selected>Two-stage (controls two storms)</option><option value="single">Single orifice</option></select></div>
+          <div class="field"><label for="small">Small storm (x design)</label><input type="number" id="small" min="0.2" max="0.9" step="0.05" value="0.5"></div>
+        </div>
+        <div class="row">
+          <div class="field"><label for="depth">Active depth to spillway (m)</label><input type="number" id="depth" min="0.5" max="3" step="0.1" value="1.5"></div>
+          <div class="field"><label for="ratio">Allowed peak (x pre-development)</label><input type="number" id="ratio" min="0.3" max="1.5" step="0.05" value="1.0"></div>
+          <div class="field"><label for="factor">Storm factor</label><input type="number" id="factor" min="0.25" max="3" step="0.05" value="1.0"></div>
+        </div>
+        <details>
+          <summary class="small">More design rules</summary>
+          <div class="row" style="margin-top:8px">
+            <div class="field"><label for="slope">Side slope (H per 1 V)</label><input type="number" id="slope" min="0" max="6" step="0.5" value="3"></div>
+            <div class="field"><label for="lw">Floor length / width</label><input type="number" id="lw" min="1" max="5" step="0.5" value="2"></div>
+            <div class="field"><label for="orh">Orifice height (m)</label><input type="number" id="orh" min="0.05" max="0.6" step="0.01" value="0.15"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label for="cd">Orifice Cd</label><input type="number" id="cd" min="0.5" max="0.8" step="0.01" value="0.60"></div>
+            <div class="field"><label for="spl">Spillway length (m)</label><input type="number" id="spl" min="1" max="50" step="0.5" value="5"></div>
+            <div class="field"><label for="fb">Freeboard (m)</label><input type="number" id="fb" min="0.15" max="1" step="0.05" value="0.3"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label for="tcpre">Tc before (min, 0 = Kirpich)</label><input type="number" id="tcpre" min="0" max="600" step="1" value="0"></div>
+            <div class="field"><label for="tcpost">Tc after (min, 0 = Kirpich)</label><input type="number" id="tcpost" min="0" max="600" step="1" value="0"></div>
+          </div>
+        </details>
+        <h3>Design storm</h3>
+        <p class="small muted">Default: ERA5 hourly rainfall of Cyclone Fengal (29 Nov to 3 Dec 2024), interpolated to the site
+          centre. Or upload your own hourly CSV (rainfall in mm in the last column).</p>
+        <div class="row"><input type="file" id="rain-file" accept=".csv,text/csv" aria-label="Upload hourly rainfall CSV">
+          <button class="btn sm" id="rain-clear" hidden>Use ERA5 again</button></div>
+        <p class="small" id="rain-info"></p>
+        <div class="row" style="margin-top:10px">
+          <button class="btn primary" id="run" disabled>Design the pond</button>
+          <span id="status" class="small muted" role="status">Loading Java engine...</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= RESULTS ================= -->
+  <section id="results" hidden>
+    <h2>2. Results</h2>
+    <div id="verdict" class="notice"></div>
+    <div class="grid cols-4" id="kpis" style="margin-top:12px"></div>
+    <div class="grid cols-2" style="margin-top:16px">
+      <div class="card"><div class="card-head"><h3>Hydrographs and rainfall</h3>
+          <button class="btn sm" id="zoom">Zoom to peak</button></div>
+        <div class="chart-box"><canvas id="chart-q"></canvas></div>
+        <p class="small muted">Lines: flow at the site outlet. Bars: hourly rainfall (right axis). The routed outflow is
+          what leaves the pond.</p></div>
+      <div class="card"><h3>Water level in the pond</h3>
+        <div class="chart-box"><canvas id="chart-h"></canvas></div>
+        <p class="small muted" id="stage-note"></p></div>
+      <div class="card"><h3>Pond drawing</h3>
+        <div id="drawing" class="drawing" aria-label="Plan and section of the pond"></div></div>
+      <div class="card"><h3>3D view</h3>
+        <div class="viewport" id="view3d" style="height:360px"></div>
+        <p class="small muted">Drag to rotate, scroll or pinch to zoom. Water at the design-storm peak level; depth drawn about three times taller than true so the slopes show.</p></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:16px">
+      <div class="card"><h3>Wetter and drier storms</h3>
+        <div class="table-wrap"><table id="t-scen"></table></div>
+        <p class="small muted">The design rule is met when the routed peak does not exceed the pre-development peak of the same
+          storm. A two-stage outlet is sized for the small storm and the design storm; other storms show how the pond behaves.</p></div>
+      <div class="card"><h3>Land take against pond depth</h3>
+        <div class="chart-box short"><canvas id="chart-depth"></canvas></div>
+        <button class="btn sm" id="depth-run">Compare depths</button>
+        <span class="small muted" id="depth-status"></span></div>
+    </div>
+    <div class="grid cols-2" style="margin-top:16px">
+      <div class="card"><h3>Stage, storage and discharge</h3>
+        <div class="table-wrap tall"><table id="t-ssd"></table></div></div>
+      <div class="card"><h3>Site and runoff parameters</h3>
+        <div class="table-wrap tall"><table id="t-site"></table></div></div>
+    </div>
+    <div class="row" style="margin-top:16px">
+      <button class="btn" id="dl-csv">Download hydrographs (CSV)</button>
+      <button class="btn" id="dl-json">Download full result (JSON)</button>
+      <button class="btn" id="dl-settings">Download settings</button>
+      <button class="btn" id="print">Print report</button>
+    </div>
+  </section>
+
+  <!-- ================= VALIDATION ================= -->
+  <section id="validation" hidden>
+    <h2>3. Validation of this run</h2>
+    <div class="grid cols-2">
+      <div class="card"><h3>Checks</h3><ul class="checks" id="checks"></ul></div>
+      <div class="card"><h3>How the pond size was found</h3>
+        <div class="chart-box short"><canvas id="chart-search"></canvas></div>
+        <p class="small muted" id="search-note"></p></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3>Notes</h3><ul id="notes" class="small"></ul></div>
+  </section>
+
+  <!-- ================= METHOD ================= -->
+  <section id="method">
+    <h2>4. Method</h2>
+    <div class="card prose" style="max-width:none">
+      <ol class="method">
+        <li><b>Site.</b> A square of grid cells (about 60 m each) on the lab grid. Area = cells x cell area. Land-cover shares
+          come from ESA WorldCover 2021. The lowest cell is the outlet. Flow length <i>L</i> = distance from the outlet to the
+          farthest cell; slope <i>S</i> = fall over that distance (at least 0.5%).</li>
+        <li><b>Runoff depth.</b> SCS curve number (TR-55, 1986): <i>S</i><sub>r</sub> = 25400/CN &minus; 254 mm,
+          <i>I</i><sub>a</sub> = 0.2 <i>S</i><sub>r</sub>, <i>Q</i> = (<i>P</i> &minus; <i>I</i><sub>a</sub>)&sup2; /
+          (<i>P</i> &minus; <i>I</i><sub>a</sub> + <i>S</i><sub>r</sub>). CN values are TR-55 Tables 2-2a to 2-2c. Runoff is computed for
+          each surface separately and added by area.</li>
+        <li><b>Timing.</b> Kirpich time of concentration, <i>T</i><sub>c</sub> [min] = 0.0195 <i>L</i><sup>0.77</sup>
+          <i>S</i><sup>&minus;0.385</sup> x <i>k</i>, with <i>k</i> = 2.0 for vegetated ground and 0.4 for sealed surfaces,
+          mixed by area.</li>
+        <li><b>Hydrograph.</b> SCS dimensionless unit hydrograph (NEH 630, Ch. 16, Table 16-1): <i>T</i><sub>p</sub> = <i>D</i>/2 + 0.6
+          <i>T</i><sub>c</sub>, <i>q</i><sub>p</sub> = 0.208 <i>A</i>/<i>T</i><sub>p</sub>, rescaled to exactly 1 mm. The model step
+          <i>D</i> is the largest of 5, 4, 3, 2 or 1 min not above 0.133 <i>T</i><sub>c</sub>; hourly rain is spread evenly
+          over the hour.</li>
+        <li><b>Routing.</b> Storage-indication (modified Puls): (<i>I</i><sub>1</sub> + <i>I</i><sub>2</sub>) + (2<i>S</i><sub>1</sub>/&Delta;<i>t</i>
+          &minus; <i>O</i><sub>1</sub>) = 2<i>S</i><sub>2</sub>/&Delta;<i>t</i> + <i>O</i><sub>2</sub>. Pond storage
+          <i>V</i>(<i>h</i>) = <i>LWh</i> + (<i>L</i>+<i>W</i>)<i>zh</i>&sup2; + (4/3)<i>z</i>&sup2;<i>h</i>&sup3;.</li>
+        <li><b>Outlets.</b> Rectangular orifice: weir flow <i>C</i><sub>d</sub>(2/3)&radic;(2<i>g</i>)<i>bh</i><sup>1.5</sup> until the
+          opening is full, then the smaller of that and <i>C</i><sub>d</sub><i>bd</i>&radic;(2<i>g</i>(<i>h</i> &minus; <i>d</i>/2)).
+          Spillway: broad-crested weir 1.70 <i>L</i><i>H</i><sup>1.5</sup>.</li>
+        <li><b>Sizing.</b> Allowed outflow = ratio x pre-development peak. The orifice releases exactly that when the pond is full
+          to the spillway crest; the floor width is found by bisection. A two-stage outlet adds a second orifice so that a small
+          storm is also held to its own pre-development peak; its height is chosen to give the smallest pond.</li>
+      </ol>
+      <h3>Limitations</h3>
+      <ul>
+        <li>The terrain model is a surface model (it includes trees and roofs) at about 60 m; a site survey is needed for final design.</li>
+        <li>ERA5 is a 0.25&deg; reanalysis with hourly totals. It smooths local downpours, and spreading each hour evenly removes
+          short bursts, so real peaks can be higher.</li>
+        <li>Curve numbers assume average antecedent moisture (condition II) and a soil group chosen by the user, not measured.</li>
+        <li>Kirpich and its adjustment factors are empirical; the post-development drainage network is not modelled.</li>
+        <li>The pond is assumed to be empty when the storm starts and to receive the whole site's runoff.</li>
+      </ul>
+    </div>
+  </section>
+
+  <!-- ================= ABOUT ================= -->
+  <section id="about">
+    <h2>5. Data, software and team</h2>
+    <div class="grid cols-2">
+      <div class="card prose">
+        <h3>Data</h3>
+        <ul class="small">
+          <li>Elevation: Copernicus GLO-30 DEM (&copy; DLR e.V. 2010-2014 and &copy; Airbus Defence and Space GmbH 2014-2018,
+            provided under COPERNICUS by the European Union and ESA).</li>
+          <li>Land cover: ESA WorldCover 10 m 2021 v200 (Zanaga et al., 2022), CC BY 4.0.</li>
+          <li>Rainfall: ERA5 hourly data on single levels (Hersbach et al., 2020, doi:10.24381/cds.adbb2d47). Contains modified
+            Copernicus Climate Change Service information 2024.</li>
+          <li>All three come from the VIT Civil Engineering Innovation Lab catchment dataset (github.com/parthibanlogan/JAVA).</li>
+        </ul>
+      </div>
+      <div class="card prose">
+        <h3>Software</h3>
+        <p class="small">Java 21 calculation core (Java 11 compatible), translated to JavaScript by TeaVM 0.16.0; the same classes
+          run in the native Android app. Charts: Chart.js 4.4.7 (MIT). 3D: Three.js (MIT). Code: MIT licence.</p>
+        <p class="small"><b>Engine:</b> <span id="engine-kind">not loaded</span></p>
+        <h3>Team (exemplar)</h3>
+        <p class="small">Prepared as a worked example for BACSE102 students. Replace with your team: names, register numbers
+          and roles (lead and integration, hydrology, pond and outlet design, user interface and Android, testing and
+          documentation).</p>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="site-footer"><div class="inner"><span>PondWise 1.0.0 &middot; MIT licence &middot; results are for learning; final design needs a site survey and an approving authority's rules</span>
+  <span>Java (TeaVM) &middot; Chart.js &middot; Three.js &middot; GitHub Pages &middot; Android</span></div></footer>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
