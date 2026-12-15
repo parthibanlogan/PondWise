@@ -1,0 +1,20 @@
+{
+  "id": "pondwise-p018-exemplar",
+  "problemId": "P018",
+  "title": "PondWise: detention pond sizing for a new housing layout",
+  "team": "Exemplar (replace with your team name)",
+  "members": [],
+  "academicYear": "2026-2027",
+  "category": "Urban flooding and drainage",
+  "status": "completed",
+  "summary": "Sizes the smallest detention pond and two-stage outlet that keep the peak runoff of a new housing layout at its pre-development value, for any site on the lab grid, with ERA5 rainfall of Cyclone Fengal interpolated to the site, SCS curve number and unit hydrograph runoff, and modified Puls routing.",
+  "javaRole": "All calculations: data readers, curve number runoff, unit hydrograph, pond and outlet ratings, storage-indication routing, bisection sizing and self-checks; compiled to JavaScript with TeaVM and reused unchanged in the native Android app.",
+  "repository": "https://github.com/YOUR-ACCOUNT/pondwise",
+  "demo": "https://YOUR-ACCOUNT.github.io/pondwise/",
+  "datasets": [
+    { "name": "Copernicus GLO-30 DEM", "url": "https://registry.opendata.aws/copernicus-dem/", "licence": "Copernicus DEM licence" },
+    { "name": "ESA WorldCover 2021 v200", "url": "https://esa-worldcover.org/", "licence": "CC BY 4.0" },
+    { "name": "ERA5 hourly single levels", "url": "https://doi.org/10.24381/cds.adbb2d47", "licence": "Copernicus licence" }
+  ],
+  "tags": ["Java", "TeaVM", "Android", "Chart.js", "Three.js", "SCS-CN", "modified Puls", "open data"]
+}

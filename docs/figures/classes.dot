@@ -1,0 +1,29 @@
+digraph C {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=10, nodesep=0.25, ranksep=0.45, bgcolor="white"];
+  node [shape=record, fontname="Helvetica", fontsize=9, style="filled", fillcolor="#ffffff", color="#5a6575"];
+  edge [fontname="Helvetica", fontsize=8, color="#5a6575"];
+  Outlet [label="{\<\<interface\>\>\nOutlet|+ discharge(stage): double\l+ describe(): String\l}", fillcolor="#e2f1f5"];
+  Orifice [label="{RectangularOrifice|- invert, width, height, cd\l|+ unitDischarge(h, d, cd)\l}"];
+  Weir [label="{BroadCrestedWeir|- crest, length, coefficient\l}"];
+  Comp [label="{CompositeOutlet|- parts: List\<Outlet\>\l}"];
+  Pond [label="{Pond|- floorLength, floorWidth, sideSlope\l|+ storage(h), surfaceArea(h)\l}"];
+  Router [label="{PulsRouter|+ route(inflow, pond, outlet, maxStage)\l}"];
+  RR [label="{RoutingResult|outflow, stage[], storage[]\lmassBalanceError, tableMismatch\l}"];
+  Hyd [label="{Hydrograph|- flow[], stepHours\l|+ peak(), volumeM3()\l}"];
+  UH [label="{UnitHydrograph|NEH 630 Table 16-1\l|+ convolve(excess, n)\l}"];
+  CC [label="{CatchmentCondition|area, L, S, surfaces\l|+ tcHours(), excessMm(rain)\l}"];
+  Surf [label="{Surface|label, fraction, CN, k, impervious\l}"];
+  RM [label="{RunoffModel|+ hydrograph(rain, n)\l}"];
+  Eng [label="{PondWiseEngine (facade)|+ run(input, storm): DesignReport\l+ depthChartJson(...)\l}", fillcolor="#e2f1f5"];
+  Des [label="{PondDesigner|+ design(...)\l+ designTwoStage(...)\l}"];
+  PD [label="{PondDesign|pond, orifice, upperOrifice,\lspillway, routing, trials\l}"];
+  Rep [label="{DesignReport|site, pre, post, storm,\lhydrographs, design, scenarios\l}"];
+  Soil [label="{\<\<enum\>\>\nSoilGroup|A, B, C, D\l}"];
+  Ex [label="{InvalidInputException|checked\l}"];
+  Orifice -> Outlet [arrowhead=empty, style=dashed]; Weir -> Outlet [arrowhead=empty, style=dashed];
+  Comp -> Outlet [arrowhead=empty, style=dashed]; Comp -> Outlet [arrowhead=odiamond, label="1..*", constraint=false];
+  Router -> Pond; Router -> Outlet; Router -> RR; RR -> Hyd;
+  RM -> CC; RM -> UH; RM -> Hyd; CC -> Surf [arrowhead=diamond, label="1..*"];
+  Eng -> RM; Eng -> Des; Eng -> Rep; Des -> PD; Des -> Router; PD -> Pond; PD -> Orifice; PD -> Weir;
+  Eng -> Soil [style=dotted]; Eng -> Ex [style=dotted, label="throws"];
+}

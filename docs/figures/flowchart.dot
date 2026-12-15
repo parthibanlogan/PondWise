@@ -1,0 +1,19 @@
+digraph F {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, nodesep=0.3, ranksep=0.28, bgcolor="white"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#eef1f5", color="#5a6575", width=3.6];
+  edge [color="#5a6575", fontname="Helvetica", fontsize=9];
+  a [label="Read settings, terrain grid and ERA5 grid; validate every value"];
+  b [label="Site window: area, land-cover shares, outlet = lowest cell,\nflow length L and slope S"];
+  c [label="Storm: ERA5 interpolated to the site centre (or uploaded CSV) x factor"];
+  d [label="Pre and post surfaces: CN (TR-55), Kirpich factor, Tc"];
+  e [label="Model step D = largest of 5,4,3,2,1 min not above 0.133 Tc;\nspread each hour evenly over its steps"];
+  f [label="Excess per surface (SCS-CN), weighted by area;\nconvolve with SCS unit hydrograph (pre and post)"];
+  g [label="Allowed outflow Qa = ratio x pre-development peak", fillcolor="#e2f1f5"];
+  h [label="Outlet type?", shape=diamond, width=1.6, fillcolor="#fff4e0"];
+  s1 [label="Single: orifice width so Q(crest) = Qa;\nbisection on floor width W until peak stage = crest"];
+  s2 [label="Two-stage: for each upper-orifice height h1:\nlow orifice passes small-storm limit at h1, upper adds up to Qa at crest;\nW1 (small storm below h1), W2 (design storm below crest); keep min of max(W1, W2)"];
+  r [label="Route design storm (and small storm) by modified Puls; record stage, storage, outflow"];
+  k [label="Checks: mass balance, lower storage bound, table accuracy,\nTR-55 comparison, storms x0.5 to x1.5, bank safety"];
+  o [label="Report: JSON for web and Android, text for console; charts, drawing, tables"];
+  a -> b -> c -> d -> e -> f -> g -> h; h -> s1 [label="single"]; h -> s2 [label="two-stage"]; s1 -> r; s2 -> r; r -> k -> o;
+}

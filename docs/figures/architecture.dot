@@ -1,0 +1,28 @@
+digraph G {
+  graph [rankdir=TB, fontname="Helvetica", fontsize=11, nodesep=0.3, ranksep=0.35, bgcolor="white"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10, fillcolor="#eef1f5", color="#5a6575"];
+  edge [fontname="Helvetica", fontsize=9, color="#5a6575"];
+  subgraph cluster_data { label="Open data (web/data)"; style="rounded"; color="#9aa7b5";
+    grid [label="vellore_hills_grid.json\nCopernicus GLO-30 DEM\nESA WorldCover 2021"];
+    era5 [label="era5_precip_grid.json\nERA5 hourly rainfall"];
+    csv [label="User CSV\n(optional storm)"]; }
+  subgraph cluster_core { label="Java core: src/main/java/app (Java 11, no libraries)"; style="rounded"; color="#0b6e8a";
+    data [label="app.data\nreaders, validation"];
+    site [label="app.site\nsite window, layout"];
+    hyd [label="app.hydrology\nSCS-CN, Kirpich,\nunit hydrograph"];
+    pond [label="app.pond\nOutlet, Pond,\nPulsRouter"];
+    des [label="app.design\nPondWiseEngine (facade),\nPondDesigner, checks", fillcolor="#e2f1f5"];
+    api [label="app.WebApi\n@JSExport text API", fillcolor="#e2f1f5"];
+    con [label="app.ConsoleApp\ncommand line"]; }
+  web [label="Web app (web/)\nHTML, CSS, JS, Web Worker\nChart.js, Three.js", fillcolor="#fff4e0"];
+  teavm [label="TeaVM 0.16.0\nJava to JavaScript\n(mvn package)", shape=component];
+  dev [label="DevServer (JDK only)\n/api bridge for testing", shape=component];
+  andr [label="Android app (android/)\nnative Views, same core\n(Gradle sourceSets)", fillcolor="#fff4e0"];
+  ci [label="GitHub Actions\ntests, Pages, APK", shape=component];
+  grid -> data; era5 -> data; csv -> data;
+  data -> site -> hyd -> pond -> des; data -> des; hyd -> des;
+  des -> api; des -> con; des -> andr [label="direct calls"];
+  api -> teavm -> web [label="java/app.js"];
+  api -> dev -> web [style=dashed, label="fetch /api"];
+  ci -> teavm [style=dotted]; ci -> andr [style=dotted];
+}
